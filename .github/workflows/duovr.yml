@@ -1,37 +1,87 @@
 name: Build YorkMR APK
-on: [push, workflow_dispatch]
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
+    timeout-minutes: 120
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
+          cache: gradle
 
-      - uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
+          cache: pip
 
-      - name: Instalar dependencias
+      - name: Cache Android build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: yorkmr-buildozer-${{ runner.os }}-python311-api34-${{ hashFiles('**/buildozer.spec') }}
+          restore-keys: |
+            yorkmr-buildozer-${{ runner.os }}-python311-api34-
+
+      - name: Install Buildozer dependencies
         run: |
+          set -euxo pipefail
           sudo apt-get update
-          sudo apt-get install -y zip unzip autoconf automake autopoint libtool libltdl-dev pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev autopoint libltdl-dev libncursesw5-dev libtinfo5
-          pip install buildozer==1.5.0 cython==0.29.37 setuptools
+          sudo apt-get install -y \
+            autoconf automake autopoint cmake libffi-dev libltdl-dev \
+            libncurses-dev libssl-dev libtool pkg-config unzip zip zlib1g-dev
+          python -m pip install --upgrade pip
+          python -m pip install buildozer==1.5.0 cython==0.29.37 "setuptools<70"
 
-      - name: Extrair o ZIP do projeto
+      - name: Extract project
         run: |
-          mkdir src
-          unzip -q "$(ls YorkMR*.zip | head -n1)" -d src
+          set -euxo pipefail
+          rm -rf src
+          mkdir -p src
+          ZIP_FILE="$(find . -maxdepth 1 -type f -iname 'YorkMR*.zip' -print -quit)"
+          test -n "$ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d src
+          SPEC_FILE="$(find src -name buildozer.spec -print -quit)"
+          test -n "$SPEC_FILE"
+          echo "SPEC_FILE=$SPEC_FILE" >> "$GITHUB_ENV"
 
-      - name: Compilar APK
+      - name: Compile debug APK
         run: |
-          cd "$(dirname "$(find src -name buildozer.spec | head -n1)")"
-          buildozer android debug
+          set -euxo pipefail
+          PROJECT_DIR="$(dirname "$SPEC_FILE")"
+          cd "$PROJECT_DIR"
+          buildozer -v android debug
 
-      - uses: actions/upload-artifact@v4
+      - name: Locate and verify APK
+        run: |
+          set -euxo pipefail
+          PROJECT_DIR="$(dirname "$SPEC_FILE")"
+          mkdir -p dist
+          APK_FILE="$(find "$PROJECT_DIR" -type f -name '*.apk' -print -quit)"
+          test -n "$APK_FILE"
+          cp "$APK_FILE" dist/YorkMR-debug.apk
+          ls -lh dist/YorkMR-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: YorkMR-apk
-          path: src/YorkMR/bin/*.apk
+          path: dist/YorkMR-debug.apk
+          if-no-files-found: error
