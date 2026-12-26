@@ -34,9 +34,7 @@ jobs:
             ~/.buildozer
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: yorkmr-buildozer-${{ runner.os }}-python311-api34-${{ hashFiles('**/buildozer.spec') }}
-          restore-keys: |
-            yorkmr-buildozer-${{ runner.os }}-python311-api34-
+          key: yorkmr-p4a20240121-${{ runner.os }}-python311-api34-${{ hashFiles('YorkMR*.zip') }}
 
       - name: Install Buildozer dependencies
         run: |
@@ -58,6 +56,12 @@ jobs:
           unzip -q "$ZIP_FILE" -d src
           SPEC_FILE="$(find src -name buildozer.spec -print -quit)"
           test -n "$SPEC_FILE"
+          if ! grep -q '^p4a.branch' "$SPEC_FILE"; then
+            printf '\np4a.branch = v2024.01.21\n' >> "$SPEC_FILE"
+          else
+            sed -i 's|^p4a.branch.*|p4a.branch = v2024.01.21|' "$SPEC_FILE"
+          fi
+          grep -E '^p4a.branch|^requirements|^android.api' "$SPEC_FILE"
           echo "SPEC_FILE=$SPEC_FILE" >> "$GITHUB_ENV"
 
       - name: Compile debug APK
