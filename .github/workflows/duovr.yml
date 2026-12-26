@@ -1,8 +1,8 @@
-name: Build DuoVR APK
+name: Build YorkMR APK
 on: [push, workflow_dispatch]
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
@@ -11,24 +11,27 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Aceitar licencas do Android SDK
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
         with:
-          gradle-version: "8.7"
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip autoconf automake autopoint libtool libltdl-dev pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+          pip install buildozer==1.5.0 cython==0.29.37 setuptools
 
       - name: Extrair o ZIP do projeto
         run: |
           mkdir src
-          unzip -q "$(ls *.zip | head -n1)" -d src
+          unzip -q "$(ls YorkMR*.zip | head -n1)" -d src
 
       - name: Compilar APK
         run: |
-          cd "$(dirname "$(find src -name settings.gradle.kts | head -n1)")"
-          gradle assembleDebug --no-daemon
+          cd "$(dirname "$(find src -name buildozer.spec | head -n1)")"
+          buildozer android debug
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DuoVR-apk
-          path: src/**/app/build/outputs/apk/debug/app-debug.apk
+          name: YorkMR-apk
+          path: src/YorkMR/bin/*.apk
