@@ -63,6 +63,7 @@ jobs:
             printf 'p4a.commit = 957a3e5f8c270f7aa648ba185e5a68c1077a798d\n' >> "$SPEC_FILE"
           fi
           sed -i 's|^requirements = .*|requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.0,pyjnius,android,openssl,certifi|' "$SPEC_FILE"
+          sed -i 's|^android.api = .*|android.api = 34\nandroid.ndk = 25b|' "$SPEC_FILE"
           grep -E '^p4a\\.(branch|commit)|^requirements|^android.api' "$SPEC_FILE"
           echo "SPEC_FILE=$SPEC_FILE" >> "$GITHUB_ENV"
 
@@ -70,6 +71,8 @@ jobs:
         run: |
           set -euxo pipefail
           rm -rf "$HOME/.buildozer"
+          export CFLAGS="-Wno-incompatible-function-pointer-types"
+          export CXXFLAGS="-Wno-incompatible-function-pointer-types"
           PROJECT_DIR="$(dirname "$SPEC_FILE")"
           cd "$PROJECT_DIR"
           buildozer -v android debug
